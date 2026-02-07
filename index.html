@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trail Route Planning</title>
+
+  <!-- Tell Cesium where /Assets and /Workers live -->
+  <script>
+    window.CESIUM_BASE_URL = "/vendor/Build/Cesium/";
+  </script>
+
+  <!-- Cesium CSS -->
+  <link rel="stylesheet" href="/vendor/Build/Cesium/Widgets/widgets.css" />
+
+  <!-- App CSS  -->
+  <link rel="stylesheet" href="/css/styles.css?v=6" />
+
+  <!-- Cesium JS -->
+  <script src="/vendor/Build/Cesium/Cesium.js"></script>
+
+
+</head>
+
+<body>
+  <div id="cesiumContainer"></div>
+
+  <!-- Main control panel -->
+  <div class="viewer-controls" id="viewerControls">
+    <h3>Select View Mode</h3>
+
+    <button id="terrainBingBtn" class="view-btn active"> 3D Bing Viewer</button>
+    <button id="terrainViewerBtn" class="view-btn"> 3D Terrain Viewer</button>
+    <button id="osViewerBtn" class="view-btn"> 3D OS Viewer</button>
+    <button id="os2DViewerBtn" class="view-btn"> 2D OS Map</button>
+    <button id="pathViewerBtn" class="view-btn"> 3D Terrain and Path Viewer</button>
+
+    <div class="divider"></div>
+
+    <button id="plotRouteBtn" class="route-btn"> Plot Route</button>
+    <button id="loadGpxBtn" class="route-btn"> Load GPX</button>
+    <input
+      id="gpxFileInput"
+      class="hidden"
+      type="file"
+      accept=".gpx,application/gpx+xml,text/xml"
+    />
+  </div>
+
+  <!-- Route Plotting Controls (hidden by default) -->
+  <div class="route-controls hidden" id="routeControls">
+    <h3>Route Plotting</h3>
+    <button id="moveMapBtn" class="control-btn"> Move Map</button>
+    <button id="editRouteBtn" class="control-btn"> Edit Route</button>
+    <button id="finishRouteBtn" class="control-btn"> Finish &amp; Save Route</button>
+    <button id="saveGpxBtn" class="control-btn"> Save GPX</button>
+    <button id="deleteRouteBtn" class="control-btn delete-btn">🗑️ Delete Route</button>
+  </div>
+
+  <!-- Status Alert Box (hidden by default) -->
+  <div class="status-alert hidden" id="statusAlert">
+    <p id="statusAlertText">Click to start plotting route</p>
+  </div>
+
+  <!-- Route Stats (hidden by default) -->
+  <div class="route-stats hidden" id="routeStats">
+    <h3>Route Stats</h3>
+    <div><span>Distance</span><strong id="statDistance">0.00 km</strong></div>
+    <div><span>Ascent</span><strong id="statAscent">0 m</strong></div>
+    <div><span>Time</span><strong id="statTime">0:00</strong></div>
+  </div>
+
+  <!-- Test Panel -->
+  <div class="test-panel" id="testPanel">
+    <h3>User Test</h3>
+    <button id="startEvalBtn" class="view-btn"> Start evaluation</button>
+    <button id="testPlotBtn" class="route-btn" disabled> Plot route 1</button>
+  </div>
+
+  <!-- Path Key -->
+  <<div id="pathLegend" class="path-legend hidden">
+    <div class="legend-items">
+      <div class="legend-item">
+        <span class="legend-color" style="background: #4CAF50;"></span>
+        <span class="legend-label">Bridleway</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #E74C3C;"></span>
+        <span class="legend-label">Footpaths</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+  <!-- Application entry point -->
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

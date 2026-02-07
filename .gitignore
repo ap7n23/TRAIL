@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Cloudflare
+.cfignore
+
+# Vendor
+vendor/
+
+# Workers
+trail-auth-worker/
+trail-os-tiles-worker/
+trail-path-network-worker/
+trail-terrain-worker/vendor/
+trail-auth-worker/
+trail-path-network-worker
+trail-os-tiles-worker/
+trail-terrain-worker/
+data/

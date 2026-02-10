@@ -567,3 +567,13 @@ body.os-view .test-panel {
   );
   border-radius: 2px;
 }
+.proceed-disclaimer {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  font-size: 0.95em; 
+        
+  color: #fcf9f9;              
+  margin-top: 14px;
+  text-align: center;
+  line-height: 1.3;
+}

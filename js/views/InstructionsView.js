@@ -21,12 +21,14 @@ export class InstructionsView {
                             <p>There is a <strong>message/instructions box</strong> on each page to guide you through what you need to do at each step, so if you get stuck, do have a look at that, which should help. When you click "Proceed" at the bottom of the page, you will be taken to a <strong>Practice Zone</strong> page where you can try out navigating around the map and using the route plotting tools to get familiar with the interface before starting the actual test.</p>
                             
                             <p>At the end, there is a short Microsoft Forms questionnaire, which should take about 5 minutes to complete.</p>
-                            
+
                             <p class="ready-text">When you are ready, please press "Proceed" at the bottom of the panel and you will be taken to the Practice Zone.</p>
-                        </div>
+                        
+                            </div>
                         <button id="start-evaluation-btn" class="start-btn">
-                            Proceed
+                            Proceed*
                         </button>
+                        <p class="proceed-disclaimer">*By clicking "Proceed" you confirm your consent to take part in this study, which has been approved by the University of Southampton ethics approval process (ERGO reference: 110501).</p>
                     </div>
                 </div>
             </div>

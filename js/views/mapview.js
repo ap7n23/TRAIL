@@ -340,7 +340,7 @@ async ensurePathNetworkLoaded(pathConfig) {
       if (rightOfUse === 'Bridleway') {
         colorHex = '#4CAF50';  // Green
       } else {
-        colorHex = '#a53ce7';  // Red (Footpaths)
+        colorHex = '#664eea';  // Purple (Footpaths)
       }
       
       const width = style.width || defaultWidth;

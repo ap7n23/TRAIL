@@ -16,6 +16,7 @@ import { WelcomeView } from './views/WelcomeView.js';
 import { AuthController } from './controllers/AuthController.js';
 import { InstructionsView } from './views/InstructionsView.js';
 import { assetPreloader } from './services/assetpreloader.js';
+import StatusAlertService from './services/statusalertservice.js';
 
 // Apply evaluation/development mode 
 if (config.evaluationMode) {
@@ -45,19 +46,14 @@ if (config.skipLoginAndInstructions) {
         instructionsView.show();
 
         // Start preloading immediately while user reads instructions
-   // if (config.pathNetwork?.url && !config.pathNetwork.url.includes('workers.dev')) {
-   if (config.pathNetwork?.url) {
-        console.log('[App] Starting background preload...');
-        assetPreloader.startPreloadPathNetwork(config.pathNetwork.url)
-            .catch(() => {
-                // Silently fail - will load normally when needed
-                console.log('[App] Preload failed, will load on demand');
-            });
-    }welcomeView.hide();   
-
-
-
-
+        if (config.pathNetwork?.url) {
+            console.log('[App] Starting background preload...');
+            assetPreloader.startPreloadPathNetwork(config.pathNetwork.url)
+                .catch(() => {
+                    console.log('[App] Preload failed, will load on demand');
+                });
+        }
+        welcomeView.hide();
     });
 
     // Listen for start evaluation button
@@ -69,8 +65,6 @@ if (config.skipLoginAndInstructions) {
         }
     });
 }
-
-
 
 class App {
   constructor() {
@@ -85,6 +79,7 @@ class App {
     this.routeStore = new RouteStoreLocal();
     this.routeStatsService = new RouteStatsService({ speedKmh: 4, naismithMinPer100m: 10 });
     this.routeGpxService = new RouteGpxService();
+    this.statusAlertService = new StatusAlertService();
 
     this.testController = null;
 
@@ -93,30 +88,20 @@ class App {
     this.isMovingMap = false;
 
     // camera state
-    this._saved3DCamera = null; // persists across 3D view switching
+    this._saved3DCamera = null;
   }
 
- 
-
-
   async init() {
-
-    
-
-
     try {
       this.mapView = new MapView('cesiumContainer');
       this.uiView = new UIView();
 
-      // pass terrain config for MapView to use it
       await this.mapView.initialize(config.cesiumToken, config.initialCamera, config.terrain);
 
       this.uiView.initialize();
 
-      // allow console debugging: window.app.mapView.viewer etc.
       window.app = this;
 
-      // optional slope shading stage (off by default) not used yet
       this.slopeStage = createSlopeShadingStage(this.mapView.viewer, { thresholdGrade: 0.30 });
       this.slopeStage.enabled = false;
 
@@ -148,18 +133,15 @@ class App {
 
       this._wireEvents();
 
-      // safe initial UI
       this.uiView.hideRouteControls();
       this.uiView.setRouteStatsVisible(false);
       this.uiView.hideStatusAlert();
       this.uiView.saveGpxBtn.classList.add('hidden');
 
-      //  Show welcome message in evaluation mode
       if (config.evaluationMode) {
         this.testController.start();
         this.uiView.showStatusAlert('When you are ready to start the practice navigation please click the "Practice Navigation" button on the left.');
       }
-
 
     } catch (e) {
       console.error('[App] init failed:', e);
@@ -214,7 +196,6 @@ class App {
       this.routeModel.clearRoute();
       waypoints.forEach(wp => this.routeModel.addWaypoint(wp));
 
-      // after loading, go straight into edit mode
       this._enterEditMode();
 
       this.uiView.showRouteControls();
@@ -225,9 +206,7 @@ class App {
     // move map (blocked during edit mode)
     this.uiView.on('moveMapClicked', () => {
       if (this.routeMode === 'edit') {
-        this.uiView.showStatusAlert(
-          'Move map is disabled while editing. Click “Return to route plotting” first.'
-        );
+        this.uiView.showStatusAlert(this.statusAlertService.getMoveMapDisabledInEditMessage());
         return;
       }
 
@@ -239,62 +218,48 @@ class App {
       this.uiView.setMoveMapButton(this.isMovingMap);
 
       if (this.isMovingMap) {
-       // this.uiView.showStatusAlert(
-        //  'Move map mode enabled. Drag/pan/zoom to reposition the view. Press “Return to route plotting” to resume.'
-        //);
-        this.uiView.showStatusAlert(
-          "Move map mode enabled...\n\n" +
-          "– to zoom in use scroll wheel or hold down right-click and move mouse\n" +
-          "– to move the map around hold left-click and move mouse\n" +
-          "– to rotate the map and tilt it, either hold down scroll wheel or cmd+left-click and move mouse\n\n" +
-          "Click \"Return to route plotting\" to resume plotting..."
-        );
-
-          
-
+        // Move map mode enabled
+        this.uiView.showStatusAlert(this.statusAlertService.getMoveMapEnabledMessage());
       } else {
-        //this.uiView.showStatusAlert('Route plotting enabled. Click on the map to add waypoints.');
-        this.uiView.showStatusAlert(
-          "Try plotting a route from the green “Start” to the red “Finish” - left-click the start point for the first waypoint, then move the mouse and left-click to add waypoints to the route.\n\n" +
-          "To move the map, activate the mouse navigation tools by clicking “Move map” in the box at the bottom left. You can move, pan, and tilt in the same way you did earlier.\n\n" +
-          "To return to adding waypoints, click “Return to route plotting” and carry on plotting your route.\n\n" +
-          "If you want to move, add, or delete waypoints, click “Edit route” and the instructions will appear at the top.\n\n" +
-          "You can delete your route at any point and start again by pressing “Practice route plotting” again.\n\n" +
-          "When you have plotted your route, click “Finish and Save Route” and it will take you to the first of the two evaluation routes…."
-        );
+        // Returning to plot mode from move map
+        const isPracticeMode = this.testController?.practiceMode;
+        const isEvaluationMode = this.testController?.active && this.testController?.step >= 1;
+        
+        if (isPracticeMode) {
+          this.uiView.showStatusAlert(this.statusAlertService.getPracticePlotStartMessage());
+        } else if (isEvaluationMode) {
+          this.uiView.showStatusAlert(
+            this.statusAlertService.getEvaluationPlotMessage(this.testController.routeNumber)
+          );
+        }
       }
     });
 
     // edit route toggle
     this.uiView.on('editRouteClicked', () => {
-      console.log('[DEBUG] Edit route clicked, current mode:', this.routeMode);
+      const isPracticeMode = this.testController?.practiceMode;
+      const isEvaluationMode = this.testController?.active && this.testController?.step >= 1;
+      
       if (this.routeMode === 'edit') {
-        console.log('[DEBUG] Edit route clicked, current mode:', this.routeMode);
+        // Returning to plot mode from edit
         this._enterPlotMode(true);
-        //this.uiView.showStatusAlert('Back to route plotting. Click the map to continue adding waypoints.');
-        this.uiView.showStatusAlert(
-          "Route plotting enabled...\n\n" +
-          "– left-click to add new waypoints\n" +
-          "– to navigate around map left-click “Move map” in the box at the bottom left\n" +
-          "When you have finished plotting your route, click “Finish and Save Route” to proceed to the evaluation routes..."
-        );
+        
+        if (isPracticeMode) {
+          // Practice zone - use practice message
+          this.uiView.showStatusAlert(this.statusAlertService.getPracticePlotStartMessage());
+        } else if (isEvaluationMode) {
+          // Evaluation mode - use detailed evaluation message
+          this.uiView.showStatusAlert(
+            this.statusAlertService.getEvaluationPlotMessage(this.testController.routeNumber)
+          );
+        }
         return;
       }
-
+      
+      // Entering edit mode - same message for both
       this._enterEditMode();
-      //this.uiView.showStatusAlert(
-       // 'Route editing enabled. Click on a waypoint and drag it to move • Right click to delete waypoint • Shift+Click to insert on a line between waypoints.\n' +
-        //'Click “Return to route plotting” to return to adding more points.'
-        this.uiView.showStatusAlert(
-          "Route editing enabled...\n\n" +
-          "– left-click on a waypoint to drag and move it\n" +
-          "– right-click on a waypoint to delete a waypoint\n" +
-          "– to insert a new waypoint, shift+left-click on a line between waypoints\n\n" +
-          "Click \"Return to route plotting\" to continue adding waypoints to your route..."
-        );
-     }
-  );
-
+      this.uiView.showStatusAlert(this.statusAlertService.getEditModeMessage());
+    });
     // finish route
     this.uiView.on('finishRouteClicked', () => {
       this.routeController.finishRoute();
@@ -304,7 +269,7 @@ class App {
     this.uiView.on('saveGpxClicked', () => {
       const waypoints = this.routeModel.getWaypoints();
       if (!waypoints || waypoints.length < 2) {
-        this.uiView.showStatusAlert('Need at least 2 waypoints to export GPX');
+        this.uiView.showStatusAlert(this.statusAlertService.getNotEnoughWaypointsMessage());
         return;
       }
 
@@ -315,9 +280,8 @@ class App {
 
     // delete route
     this.uiView.on('deleteRouteClicked', () => {
-       
       this.routeController.deleteRoute();
-        this.uiView.showStatusAlert('Route deleted - restart route plotting to create a new route');
+      this.uiView.showStatusAlert(this.statusAlertService.getRouteDeletedMessage());
     });
 
     // model -> render + stats
@@ -328,7 +292,7 @@ class App {
       this.uiView.setRouteStatsVisible(waypoints.length > 1);
       this.uiView.renderRouteStats(stats);
 
-       this.mapView.viewer.scene.requestRender(); 
+      this.mapView.viewer.scene.requestRender(); 
     });
 
     // controller events
@@ -337,43 +301,46 @@ class App {
     });
 
     this.routeController.on('waypointAdded', (wp) => {
-     
+  // Restore appropriate message after adding waypoint (clears error messages)
+      if (this.testController?.practiceMode) {
+        this.uiView.showStatusAlert(this.statusAlertService.getPracticePlotStartMessage());
+      } else if (this.testController?.active) {
+        const message = this.testController.getCurrentContextMessage();
+        if (message) {
+          this.uiView.showStatusAlert(message);
+        }
+      }
 
-      // only warn during evaluation steps 2 & 3 
+      // Steep warning (only in evaluation mode on certain steps)
       if (this.testController?.isActive?.()) {
         const step = this.testController.step;
-       
         if (step !== 2 && step !== 3) return;
       }
 
-      this._warnIfLastLegTooSteepSimple(10); // using 10 for testing
+      this._warnIfLastLegTooSteepSimple(10);
     });
 
-
-
     this.routeController.on('routeFinished', (waypoints) => {
-    if (this.testController && this.testController.practiceMode) {
+      if (this.testController && this.testController.practiceMode) {
         this.testController.onPracticeRouteFinished(waypoints);
         return;
-    }
-    
-    if (this.testController && this.testController.isActive()) {
+      }
+      
+      if (this.testController && this.testController.isActive()) {
         this.testController.onRouteFinished(waypoints);
         return;
-    }
+      }
 
       const gpx = this.routeGpxService.toGpx(waypoints, { name: 'My Route' });
 
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       this.routeGpxService.downloadGpx(gpx, `route-${stamp}.gpx`);
 
-      // 2) Clear from screen (model drives the view)
-      this.routeModel.clearRoute();        // routeView will update via routeChanged([])
-      this._resetRouteStateUI();           // hides controls / resets buttons etc.
+      this.routeModel.clearRoute();
+      this._resetRouteStateUI();
 
       this.uiView.showStatusAlert('GPX downloaded and route cleared.');
     });
-
 
     this.routeController.on('plottingStopped', () => {
       this.isMovingMap = false;
@@ -382,21 +349,20 @@ class App {
 
     // test panel
     this.uiView.on('startEvaluationClicked', () => {
-    if (this.testController.practiceMode) {
+      if (this.testController.practiceMode) {
         this.testController.onPracticeButton1Clicked();
-    } else {
+      } else {
         this.testController.start();
-    }
-});
+      }
+    });
 
-this.uiView.on('testPlotClicked', () => {
-    if (this.testController.practiceMode) {
+    this.uiView.on('testPlotClicked', () => {
+      if (this.testController.practiceMode) {
         this.testController.onPracticeButton2Clicked();
-    } else {
+      } else {
         this.testController.onPlotClicked();
-    }
-});
-
+      }
+    });
   }
 
   /* =========================
@@ -447,8 +413,6 @@ this.uiView.on('testPlotClicked', () => {
     this.uiView.hideRouteControls();
     this.uiView.setRouteStatsVisible(false);
     this.uiView.hideStatusAlert();
-
-    
   }
 
   /* =========================
@@ -456,7 +420,9 @@ this.uiView.on('testPlotClicked', () => {
   ========================= */
 
   _capture3DCameraIfZoomed() {
-    
+    // in eval don't keep same 3d view
+    if (config.evaluationMode) return;
+
     const cam = this.mapView.viewer.camera;
     const isTopDown = Math.abs(Cesium.Math.toDegrees(cam.pitch) + 90) < 1.0;
     if (isTopDown) return;
@@ -467,63 +433,61 @@ this.uiView.on('testPlotClicked', () => {
   }
 
   _restore3DCameraOrFlyDefault(duration = 3.0) {
+    // in eval mode always fly to default view 
+    if (config.evaluationMode) {
+      this._saved3DCamera = null; 
+      this.mapView.flyToLocation(config.lakeDistrictCamera, duration);
+      return;
+    }
+
+    // Normal behaviour (keep camera across 3D views)
     if (this._saved3DCamera) {
       this.mapView.restoreCameraState(this._saved3DCamera);
       return;
     }
-    // First zoom-in target for ALL 3D modes
+
     this.mapView.flyToLocation(config.lakeDistrictCamera, duration);
-
   }
 
+  _warnIfLastLegTooSteepSimple(maxDeg = 30) {
+    const wps = this.routeModel.getWaypoints();
+    if (!wps || wps.length < 2) {
+      console.log('[WARN DEBUG] not enough waypoints');
+      return;
+    }
 
+    const a = wps[wps.length - 2];
+    const b = wps[wps.length - 1];
 
- _warnIfLastLegTooSteepSimple(maxDeg = 30) {
-  const wps = this.routeModel.getWaypoints();
-  if (!wps || wps.length < 2) {
-    console.log('[WARN DEBUG] not enough waypoints');
-    return;
-  }
+    const ca = Cesium.Cartographic.fromDegrees(a.longitude, a.latitude);
+    const cb = Cesium.Cartographic.fromDegrees(b.longitude, b.latitude);
 
-  const a = wps[wps.length - 2];
-  const b = wps[wps.length - 1];
+    const g = new Cesium.EllipsoidGeodesic(ca, cb);
+    const horizontalM = g.surfaceDistance;
 
-  const ca = Cesium.Cartographic.fromDegrees(a.longitude, a.latitude);
-  const cb = Cesium.Cartographic.fromDegrees(b.longitude, b.latitude);
+    if (!horizontalM || horizontalM < 0.01) return;
 
-  const g = new Cesium.EllipsoidGeodesic(ca, cb);
-  const horizontalM = g.surfaceDistance;
+    const dh = (b.height ?? 0) - (a.height ?? 0);
+    const deg = Cesium.Math.toDegrees(Math.atan2(Math.abs(dh), horizontalM));
 
-  if (!horizontalM || horizontalM < 0.01) return;
-
-  const dh = (b.height ?? 0) - (a.height ?? 0);
-  const deg = Cesium.Math.toDegrees(Math.atan2(Math.abs(dh), horizontalM));
-
-  //console.log('[WARN DEBUG] last leg:', { horizontalM, dh, deg });
-
-  if (deg > maxDeg) {
-    if (!config.evaluationMode) { //only works in development mode
-        this.uiView.showStatusAlert(` Steep leg: ${deg.toFixed(1)}° (> ${maxDeg}°)`);
+    if (deg > maxDeg) {
+      if (!config.evaluationMode) {
+        this.uiView.showStatusAlert(`Steep leg: ${deg.toFixed(1)}° (> ${maxDeg}°)`);
+      }
     }
   }
-}
-
-
 
   /* =========================
      View loaders
   ========================= */
 
   async loadTerrainView() {
-    // preserve current 3D camera before switching
     this._capture3DCameraIfZoomed();
 
-    // hide paths unless in path view
     this.mapView.showPathNetwork(false);
 
     await this.mapView.loadSatelliteImagery();
 
-    // restore same 3D camera, or use config start on first zoom-in
     this._restore3DCameraOrFlyDefault(3.0);
   }
 
@@ -548,7 +512,6 @@ this.uiView.on('testPlotClicked', () => {
   }
 
   async loadOS2DView() {
-    // OS2D is ALWAYS a fixed point and DOES NOT affect saved 3D camera
     this.mapView.showPathNetwork(false);
 
     const fixedCenter = config.testEvaluation?.center; 
@@ -559,7 +522,6 @@ this.uiView.on('testPlotClicked', () => {
   }
 
   async loadPathView() {
-    // preserve current 3D camera before switching
     this._capture3DCameraIfZoomed();
 
     await this.mapView.loadSatelliteImagery();
@@ -569,7 +531,5 @@ this.uiView.on('testPlotClicked', () => {
 
     this._restore3DCameraOrFlyDefault(3.0);
   }
-
-
 }
 

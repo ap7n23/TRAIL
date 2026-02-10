@@ -6,8 +6,8 @@
 const config = {
 
   evaluationMode: true,  // set to false to disable test evaluation mode features
-  skipLoginAndInstructions: true,  // set to true to skip welcome/login and instructions screens (for development only)
-  startingView: 2,  // 1 = OS 2D first, 2 = 3D path view first
+  skipLoginAndInstructions: false,  // set to true to skip welcome/login and instructions screens (for development only)
+  startingView: 1,  // 1 = OS 2D first, 2 = 3D path view first
 
 
   // Cesium Ion Access Token
@@ -120,7 +120,7 @@ pathNetwork: {
   }
 },
 
-formsUrl: 'https://forms.office.com/Pages/ResponsePage.aspx?id=-XhTSvQpPk2-iWadA62p2Lo-JJf2VXtCmNRCgKPDNepUMUlNQUFCRzRORVo3OTVOMjJCWjNQNlg2Uy4u'
+formsUrl: 'https://forms.office.com/e/NjH1LkbU4W'
 
 };
 
